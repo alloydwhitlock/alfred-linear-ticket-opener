@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>bundleid</key>
+	<string>com.adam.linear-ticket-opener</string>
+	<key>category</key>
+	<string>Productivity</string>
+	<key>connections</key>
+	<dict>
+		<key>19E00D34-6931-4D4A-A54F-FB06C4C97FFC</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>AFD056B5-A2E2-450B-837E-ED6DCC2404DD</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+		</array>
+	</dict>
+	<key>createdby</key>
+	<string></string>
+	<key>description</key>
+	<string>Open Linear references, browse local history and favorites, and navigate your workspace.</string>
+	<key>disabled</key>
+	<false/>
+	<key>name</key>
+	<string>Linear Ticket Opener</string>
+	<key>objects</key>
+	<array>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>alfredfiltersresults</key>
+				<false/>
+				<key>alfredfiltersresultsmatchmode</key>
+				<integer>0</integer>
+				<key>argumenttrimmode</key>
+				<integer>0</integer>
+				<key>argumenttype</key>
+				<integer>1</integer>
+				<key>escaping</key>
+				<integer>102</integer>
+				<key>keyword</key>
+				<string>li</string>
+				<key>queuedelaycustom</key>
+				<integer>0</integer>
+				<key>queuedelayimmediatelyinitially</key>
+				<true/>
+				<key>queuedelaymode</key>
+				<integer>0</integer>
+				<key>queuemode</key>
+				<integer>1</integer>
+				<key>runningsubtext</key>
+				<string>Loading Linear shortcuts…</string>
+				<key>script</key>
+				<string>/usr/bin/osascript -l JavaScript workflow.js filter "$1"</string>
+				<key>scriptargtype</key>
+				<integer>1</integer>
+				<key>scriptfile</key>
+				<string></string>
+				<key>subtext</key>
+				<string>Search or open Linear items</string>
+				<key>title</key>
+				<string>Open Linear</string>
+				<key>type</key>
+				<integer>0</integer>
+				<key>withspace</key>
+				<true/>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.input.scriptfilter</string>
+			<key>uid</key>
+			<string>19E00D34-6931-4D4A-A54F-FB06C4C97FFC</string>
+			<key>version</key>
+			<integer>3</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>concurrently</key>
+				<false/>
+				<key>escaping</key>
+				<integer>102</integer>
+				<key>script</key>
+				<string>/usr/bin/osascript -l JavaScript workflow.js action "$1"</string>
+				<key>scriptargtype</key>
+				<integer>1</integer>
+				<key>scriptfile</key>
+				<string></string>
+				<key>type</key>
+				<integer>0</integer>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.action.script</string>
+			<key>uid</key>
+			<string>AFD056B5-A2E2-450B-837E-ED6DCC2404DD</string>
+			<key>version</key>
+			<integer>2</integer>
+		</dict>
+	</array>
+	<key>readme</key>
+	<string># Linear Ticket Opener
+
+Open Linear issues, initiatives and other links with `li`. Search recent items and favorites without an API key.
+
+Commands: `li recent`, `li favorites`, `li pin`, `li unpin`, `li me`, `li inbox`, `li cycle`, `li cycle TEAM`, and `li new`.
+
+Paste your initial full URL to remember your workspace. Hold Option and press Return on a result to pin/unpin. Optional environment variables: LINEAR_WORKSPACE and LINEAR_TEAM.
+
+MIT licensed; independent from Alfred and Linear. See README.md for full documentation.
+</string>
+	<key>uidata</key>
+	<dict>
+		<key>19E00D34-6931-4D4A-A54F-FB06C4C97FFC</key>
+		<dict>
+			<key>note</key>
+			<string>Search and autocomplete</string>
+			<key>xpos</key>
+			<integer>70</integer>
+			<key>ypos</key>
+			<integer>100</integer>
+		</dict>
+		<key>AFD056B5-A2E2-450B-837E-ED6DCC2404DD</key>
+		<dict>
+			<key>note</key>
+			<string>Open, pin, unpin, save history</string>
+			<key>xpos</key>
+			<integer>300</integer>
+			<key>ypos</key>
+			<integer>100</integer>
+		</dict>
+	</dict>
+	<key>variables</key>
+	<dict>
+		<key>LINEAR_TEAM</key>
+		<string></string>
+		<key>LINEAR_WORKSPACE</key>
+		<string></string>
+	</dict>
+	<key>variablesdontexport</key>
+	<array>
+		<string>LINEAR_WORKSPACE</string>
+		<string>LINEAR_TEAM</string>
+	</array>
+	<key>version</key>
+	<string>2.1.0</string>
+	<key>webaddress</key>
+	<string>https://linear.app</string>
+</dict>
+</plist>
