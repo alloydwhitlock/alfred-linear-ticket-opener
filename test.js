@@ -37,6 +37,40 @@ assert.strictEqual(st.recent.length,100);
 assert.strictEqual(w.filter('',st,env).items[0].title,'Open from clipboard');
 assert.strictEqual(w.resolve('new',st,env),'https://linear.app/new');
 assert.strictEqual(w.resolve('example-roadmap',st,env),'');
+// Scoped commands: li p (projects) and li i (initiatives).
+{
+  const s=w.stateInit({}), e={workspace:'',team:''}, base='https://linear.app/example/';
+  const items=q=>w.filter(q,s,e).items, urls=q=>items(q).filter(i=>i.valid).map(i=>JSON.parse(i.arg).value);
+  assert.strictEqual(items('p')[0].valid,false);
+  assert.strictEqual(w.resolve('p sample-abcdef123456',s,e),'');
+  const project=base+'project/sample-abcdef123456/overview', other=base+'project/other-abcdef123457/overview';
+  const init=base+'initiative/sample-abcdef123458/overview';
+  [project,other,init,base+'issue/ENG-1/sample',base+'view/sample-abcdef123459'].forEach((u,i)=>w.record(s,u,i));
+  w.pin(s,project,9);
+  assert.deepStrictEqual(urls('p'),[project,other]); // pinned first, then recent
+  assert.deepStrictEqual(urls('i'),[init]);
+  assert.deepStrictEqual(urls('P Sample'),[project]);
+  assert.deepStrictEqual(urls('i sample'),[init]);
+  assert.strictEqual(items('p')[0].autocomplete,'p sample');
+  assert.strictEqual(JSON.parse(items('p')[0].mods.alt.arg).type,'unpin');
+  assert.strictEqual(JSON.parse(items('p')[1].mods.alt.arg).type,'pin');
+  // The same name resolves by kind; bare, it stays ambiguous.
+  assert.strictEqual(w.resolve('p sample',s,e),project);
+  assert.strictEqual(w.resolve('i sample',s,e),init);
+  assert.strictEqual(w.resolve('sample',s,e),'');
+  // Unknown slugs: p opens a project, i and bare slugs open an initiative.
+  assert.strictEqual(w.resolve('p new-thing-0123456789ab',s,e),base+'project/new-thing-0123456789ab/overview');
+  assert.strictEqual(w.resolve('i new-thing-0123456789ab',s,e),base+'initiative/new-thing-0123456789ab/overview');
+  assert.strictEqual(w.resolve('new-thing-0123456789ab',s,e),base+'initiative/new-thing-0123456789ab/overview');
+  assert.strictEqual(JSON.parse(items('p new-thing-0123456789ab')[0].mods.alt.arg).value,base+'project/new-thing-0123456789ab/overview');
+  assert.strictEqual(w.resolve('p '+project,s,e),project);
+  assert.strictEqual(w.resolve('p '+init,s,e),'');
+  assert.strictEqual(items('p '+init)[0].valid,false);
+  assert.strictEqual(w.resolve('p https://linear.app.evil.example/example/project/x-abcdef123456',s,e),'');
+  assert(items('p unknown')[0].title.includes('Find or save project'));
+  assert(items('pi').some(i=>i.title==='Pin a favorite'));
+  assert(items('in').some(i=>i.title==='Inbox'));
+}
 console.log('PASS — URL parsing, slug resolution, history, favorites, autocomplete, navigation, workspace/team handling, malicious URLs.');
 
 // Regression: exercise the real adapter's shell storage commands using a mocked
@@ -76,6 +110,33 @@ try{
   assert(JSON.parse(w.run(['filter','favorites'])).items[0].title.includes('★'));
   action('unpin','https://linear.app/example/issue/ENG-42');
   assert.strictEqual(JSON.parse(fs.readFileSync(path.join(store,'state.json'),'utf8')).favorites.length,0);
+  // No match: prompt once for the matching kind, then remember it.
+  const project='https://linear.app/example/project/my-project-abcdef123456/overview';
+  answer='https://linear.app/example/initiative/my-project-abcdef123457/overview';
+  let count=opened.length;
+  action('query','p my-project');
+  assert.strictEqual(opened.length,count);
+  assert(notifications.pop().includes('Not a Linear project link'));
+  answer='my-project-abcdef123456';
+  action('query','p my-project');
+  assert(opened.pop().includes(project));
+  answer='';
+  action('query','p my-project');
+  assert(opened.pop().includes(project));
+  // Aliases saved by old releases are initiatives, never projects.
+  const legacy=path.join(store,'initiative-aliases','example');
+  fs.mkdirSync(legacy,{recursive:true});
+  fs.writeFileSync(path.join(legacy,'old-name'),'old-name-abcdef123456');
+  // A project with the same name must not hide the old initiative alias.
+  action('pin','https://linear.app/example/project/old-name-abcdef123499/overview');
+  assert(w.run(['filter','i old-name']).includes('/initiative/old-name-abcdef123456/overview'));
+  action('unpin','https://linear.app/example/project/old-name-abcdef123499/overview');
+  count=opened.length;
+  action('query','p old-name');
+  assert.strictEqual(opened.length,count);
+  notifications.pop();
+  action('query','i old-name');
+  assert(opened.pop().includes('/initiative/old-name-abcdef123456/overview'));
   assert(!notifications.some(n=>n.includes('could not save')||n.includes('NSNull')));
   assert.strictEqual(fs.readdirSync(store).filter(n=>n.includes('.tmp.')).length,0);
   assert.strictEqual(fs.statSync(path.join(store,'state.json')).mode&0o777,0o600);

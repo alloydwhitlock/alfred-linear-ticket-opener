@@ -31,6 +31,10 @@ If upgrading from an earlier release, choose **Replace** in Alfred to preserve y
 | `li ENG-123` | Open an issue by ID |
 | `li example-roadmap-abcdef123456` | Open an initiative by full slug |
 | `li example-roadmap` | Open a previously learned initiative name |
+| `li p` | Browse projects, pinned first, then recent |
+| `li p <name or slug>` | Find or open a project |
+| `li i` | Browse initiatives, pinned first, then recent |
+| `li i <name or slug>` | Find or open an initiative |
 | `li <full Linear URL>` | Open any Linear page |
 | `li <partial name>` | Filter saved and recent items |
 | `li` + Return | Open the copied Linear URL, ID, or slug |
@@ -46,7 +50,9 @@ If upgrading from an earlier release, choose **Replace** in Alfred to preserve y
 
 **Tip:** Hold Option and press Return on a result to pin or unpin it. Press Tab to autocomplete the selected result.
 
-A bare initiative slug must include its unique 12-character hexadecimal suffix the first time. After that, the short name works from local history or favorites. If a name isn't known yet, the workflow asks for the full link or slug. Paste full URLs for projects and views.
+A project or initiative slug must include its unique 12-character hexadecimal suffix the first time. After that, the short name works from local history or favorites. If a name isn't known yet, the workflow asks for the full link or slug.
+
+A slug without `p` or `i` opens as an initiative, so use `li p <slug>` for projects. Paste full URLs for views.
 
 ## Configuration
 

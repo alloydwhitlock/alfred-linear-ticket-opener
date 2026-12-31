@@ -108,7 +108,7 @@
 
 Open Linear issues, initiatives and other links with `li`. Search recent items and favorites without an API key.
 
-Commands: `li recent`, `li favorites`, `li pin`, `li unpin`, `li me`, `li inbox`, `li cycle`, `li cycle TEAM`, and `li new`.
+Commands: `li recent`, `li favorites`, `li p` (projects), `li i` (initiatives), `li pin`, `li unpin`, `li me`, `li inbox`, `li cycle`, `li cycle TEAM`, and `li new`.
 
 Paste your initial full URL to remember your workspace. Hold Option and press Return on a result to pin/unpin. Optional environment variables: LINEAR_WORKSPACE and LINEAR_TEAM.
 
