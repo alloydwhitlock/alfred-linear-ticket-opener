@@ -10,9 +10,15 @@ An independent workflow for [Alfred](https://www.alfredapp.com/) and [Linear](ht
 
 ## Installation
 
-1. Open this repository's **Releases** section and download the latest `.alfredworkflow` asset.
+1. Download `Linear-Ticket-Opener.alfredworkflow` from the [latest release](https://github.com/alloydwhitlock/alfred-linear-ticket-opener/releases/latest).
 2. Double-click it to import into Alfred (Powerpack required).
 3. Type `li` and paste your first Linear URL. The workflow remembers your workspace automatically.
+
+To check the download, save the `.sha256` file from the same release beside it and run this in that folder:
+
+```sh
+shasum -a 256 -c Linear-Ticket-Opener.alfredworkflow.sha256
+```
 
 If upgrading from an earlier release, choose **Replace** in Alfred to preserve your local data.
 
@@ -55,9 +61,29 @@ You can optionally configure these workflow environment variables in Alfred:
 
 ## Privacy
 
-Everything is stored locally in Alfred's workflow data directory: only opened links, favorites, and workspace/team preferences. The workflow does not read ticket contents, call the Linear API, send analytics, or ask for credentials. Your existing browser session handles sign-in.
+Everything is stored locally in Alfred's workflow data directory: only opened links, favorites, and workspace/team preferences.
+
+Opening `li` with no text, or choosing **Open from clipboard**, reads your clipboard. Clipboard contents aren't saved unless you open a Linear reference from them, which adds that link to your history.
+
+The workflow does not read ticket contents, call the Linear API, send analytics, or ask for credentials. Your existing browser session handles sign-in.
 
 The distribution and source include no personal workspace configuration, history, or favorites. Never publish your Alfred workflow data directory.
+
+### Reset or remove your data
+
+To clear history, favorites, and the remembered workspace and team, delete `state.json` from the workflow's data folder, which is normally:
+
+```text
+~/Library/Application Support/Alfred/Workflow Data/com.adam.linear-ticket-opener
+```
+
+To remove everything, delete the workflow in Alfred, then delete that folder if it remains.
+
+## Troubleshooting
+
+- **Menu entries such as Recent history don't open:** these entries ask Alfred to start a new search. If macOS asks for permission to control Alfred, allow it, or check **System Settings > Privacy & Security > Automation**. You can also type the command directly, such as `li recent`.
+- **The wrong workspace opens:** check whether `LINEAR_WORKSPACE` is set. It overrides the last learned workspace.
+- **Something else:** open Alfred's workflow debugger, repeat the action, and include the redacted output in a bug report.
 
 ## Development
 
@@ -68,21 +94,31 @@ The distribution and source include no personal workspace configuration, history
 - Python 3.9+ to build the release; Python is **not** required to use it.
 
 ```sh
-node test.js
-python3 scripts/build.py
+git clone https://github.com/alloydwhitlock/alfred-linear-ticket-opener.git
+cd alfred-linear-ticket-opener
+sh scripts/verify.sh
+```
+
+`verify.sh` needs macOS. It runs every automated check, builds the package, and tests the packaged files. To run the steps separately:
+
+```sh
+node test.js                  # portable tests
+sh scripts/smoke-macos.sh     # real JXA Script Filter test (macOS)
+python3 scripts/build.py      # build into dist/
 ```
 
 The build writes an importable `.alfredworkflow` and SHA-256 checksum into `dist/`. The source is plain JavaScript with a macOS JXA adapter. `assets/icon.svg` is the editable original artwork and `icon.png` is the workflow icon.
 
-GitHub Actions runs the portable tests on Linux and macOS, with an additional real JXA Script Filter smoke test on macOS. The adapter tests simulate browser launching so no external pages are opened during CI.
+GitHub Actions runs the portable tests and build on Linux, and `verify.sh` on macOS. No external pages are opened by these checks.
 
 ## Releasing
 
-1. Update the version in `info.plist` and update the changelog.
-2. Run the tests and build.
-3. Import the generated workflow on a Mac and run the [manual smoke tests](CONTRIBUTING.md#manual-smoke-test).
-4. Commit the changes, create and push a matching version tag (for example, `v2.1.0`).
-5. The release workflow builds the asset and creates a **draft GitHub Release**. Review the draft and publish it when ready.
+1. Update the version in `info.plist` and add a matching `CHANGELOG.md` entry, which becomes the release notes.
+2. Run `sh scripts/verify.sh v2.1.0`, using the new version.
+3. Commit and push the changes to `main`, and wait for CI to pass.
+4. Create and push the matching version tag (for example, `v2.1.0`). The release workflow verifies the package and creates a **draft GitHub Release**.
+5. Download both files from the draft, verify the checksum, import the workflow into Alfred, and run the [manual smoke tests](CONTRIBUTING.md#manual-smoke-test).
+6. Publish the draft.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for development and bug reporting.
 
