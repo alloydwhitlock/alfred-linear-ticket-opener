@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 2.2.0
 
 - Added `li p` and `li i` to browse, find, and open only projects or only initiatives.
+- Pasted links and items saved from them open their real page, even under the wrong command.
+- Pasting a full project or initiative link removes a wrong saved guess for the same item.
 
 ## 2.1.0
 
