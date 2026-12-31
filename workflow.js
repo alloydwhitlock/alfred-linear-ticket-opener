@@ -82,12 +82,32 @@ function scoped(q) {
   var m=SCOPED.exec(clean(q));
   return m?{command:lower(m[1]),kind:lower(m[1])==='p'?'project':'initiative',term:clean(m[2]||'')}:null;
 }
+// A slug doesn't say what kind of page it is. Use a pasted link or a saved item
+// to spot a page of another kind, and return its real URL.
+function otherKind(kind,q,st,env) {
+  q=clean(q);
+  if(validUrl(q))return page(q).type===kind?'':q.replace(/^http:/i,'https:');
+  if(!SLUG.test(q))return '';
+  var ws=workspace(st,env), known=entries(st).filter(function(r){
+    var p=page(r.url);return lower(p.slug)===lower(q)&&/^(project|initiative)$/.test(p.type)&&(!ws||lower(p.workspace)===lower(ws));
+  });
+  return known.length&&!known.some(function(r){return page(r.url).type===kind;})?known[0].url:'';
+}
+// Slug IDs are unique, so a pasted link disproves saved guesses of the other kind.
+function forgetGuesses(st,url) {
+  var p=page(url);if(!/^(project|initiative)$/.test(p.type||'')||!p.slug)return;
+  function keep(r){
+    var o=page(r.url);
+    return !(/^(project|initiative)$/.test(o.type||'')&&o.type!==p.type&&lower(o.slug)===lower(p.slug)&&lower(o.workspace)===lower(p.workspace));
+  }
+  st.recent=st.recent.filter(keep);st.favorites=st.favorites.filter(keep);
+}
 function resolveKind(kind,q,st,env) {
   q=clean(q);var ws=workspace(st,env), saved;
   if(!q)return '';
   if(validUrl(q)){q=q.replace(/^http:/i,'https:');return page(q).type===kind&&page(q).slug?q:'';}
   saved=exact(st,q,ws,kind);if(saved)return saved;
-  if(!ws)return '';
+  if(!ws||otherKind(kind,q,st,env))return '';
   if(REL.test(q))return lower(q.split('/')[0])===kind?HOST+'/'+ws+'/'+q:'';
   return SLUG.test(q)?HOST+'/'+ws+'/'+kind+'/'+q+'/overview':'';
 }
@@ -141,16 +161,23 @@ function filterKind(s,st,env) {
   var direct=resolveKind(s.kind,s.term,st,env), rows=[], first=[];
   list.forEach(function(r){
     var item=historyRow(r,st);item.autocomplete=s.command+' '+item.autocomplete;
+    if(validUrl(s.term))item.arg=pack('query',r.url);
     (direct&&key(r.url)===key(direct)?first:rows).push(item);
   });
   if(direct&&!first.length){
-    var result=row('Open '+describe(direct).title,direct,'query',s.command+' '+s.term);
+    var hint=s.kind==='project'?'an initiative, use li i':'a project, use li p';
+    var result=row('Open '+s.kind+': '+describe(direct).title,validUrl(s.term)?direct:'If this is '+hint+' instead • '+direct,'query',validUrl(s.term)?direct:s.command+' '+s.term);
     result.mods={alt:{valid:true,arg:pack('pin',direct),subtitle:'Pin this link'}};
     first.push(result);
   }
   rows=first.concat(rows);
-  if(s.term&&!direct){
-    if(validUrl(s.term)||REL.test(s.term))rows.push({title:'Not a Linear '+s.kind+' link',subtitle:'Use li with the full URL to open other pages.',valid:false});
+  var other=direct?'':otherKind(s.kind,s.term,st,env);
+  if(other){
+    var known=describe(other), actual=row('Open '+lower(known.kind)+': '+known.title,'Not a '+s.kind+' • '+other,validUrl(s.term)?'query':'open',other);
+    actual.mods={alt:{valid:true,arg:pack('pin',other),subtitle:'Pin this link'}};
+    rows.unshift(actual);
+  } else if(s.term&&!direct){
+    if(REL.test(s.term))rows.push({title:'Not a Linear '+s.kind+' link',subtitle:'Use li with the full URL to open other pages.',valid:false});
     else rows.push(row('Find or save '+s.kind+': '+s.term,'Supply its full slug or URL once to remember it','query',s.command+' '+s.term));
   }
   if(!rows.length)rows.push({title:'No saved '+s.kind+'s yet',subtitle:'Type li '+s.command+' followed by a name, full slug, or URL.',valid:false});
@@ -251,7 +278,7 @@ function run(argv) {
       if(!SAFE.test(t))throw Error('Invalid team key');st.team=t;url=resolve('cycle '+t,st,env);
     }
     var s=scoped(q), name=s?s.term:q;
-    if(s&&!url&&(validUrl(name)||REL.test(name)))throw Error('Not a Linear '+s.kind+' link');
+    if(s&&!url&&(otherKind(s.kind,name,st,env)||REL.test(name)))throw Error('Not a Linear '+s.kind+' link');
     if(!url&&(s?name:SAFE.test(q))){
       var oldSlug=SAFE.test(name)&&(!s||s.kind==='initiative')?read(root+'/initiative-aliases/'+lower(workspace(st,env))+'/'+lower(name)).trim():'';
       if(SLUG.test(oldSlug))url=resolve(oldSlug,st,env);
@@ -264,7 +291,9 @@ function run(argv) {
     }
     if(!url||!validUrl(url))throw Error('Enter a Linear issue ID, initiative slug, or URL.');
     if(op.type==='pin'){pin(st,url,Date.now());save(st);notify('Pinned '+describe(url).title);return '';}
-    open(url);record(st,url,Date.now());
+    open(url);
+    if((op.type==='query'&&validUrl(name))||(supplied&&validUrl(supplied)))forgetGuesses(st,url);
+    record(st,url,Date.now());
     try{save(st);}catch(e){notify('Opened the link, but could not save history: '+String(e.message||e));}
     return '';
   }catch(e){if(String(e).indexOf('User canceled')<0)notify(String(e.message||e));return '';}

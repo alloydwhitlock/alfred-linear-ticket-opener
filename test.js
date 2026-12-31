@@ -65,7 +65,13 @@ assert.strictEqual(w.resolve('example-roadmap',st,env),'');
   assert.strictEqual(JSON.parse(items('p new-thing-0123456789ab')[0].mods.alt.arg).value,base+'project/new-thing-0123456789ab/overview');
   assert.strictEqual(w.resolve('p '+project,s,e),project);
   assert.strictEqual(w.resolve('p '+init,s,e),'');
-  assert.strictEqual(items('p '+init)[0].valid,false);
+  // A link or known slug of another kind opens its real page, never a made-up one.
+  assert.deepStrictEqual(JSON.parse(items('p '+init)[0].arg),{type:'query',value:init});
+  assert.strictEqual(w.resolve('p sample-abcdef123458',s,e),'');
+  assert.deepStrictEqual(urls('p sample-abcdef123458'),[init]);
+  assert(items('p sample-abcdef123458')[0].title.startsWith('Open initiative'));
+  assert.deepStrictEqual(urls('i sample-abcdef123456'),[project]);
+  assert(items('p new-thing-0123456789ab')[0].subtitle.includes('use li i'));
   assert.strictEqual(w.resolve('p https://linear.app.evil.example/example/project/x-abcdef123456',s,e),'');
   assert(items('p unknown')[0].title.includes('Find or save project'));
   assert(items('pi').some(i=>i.title==='Pin a favorite'));
@@ -123,6 +129,15 @@ try{
   answer='';
   action('query','p my-project');
   assert(opened.pop().includes(project));
+  // A wrong guess is replaced once the real link is pasted.
+  const saved=()=>JSON.parse(fs.readFileSync(path.join(store,'state.json'),'utf8')).recent.map(r=>r.url);
+  const real='https://linear.app/example/initiative/roadmap-abcdef654321/projects', guess='https://linear.app/example/project/roadmap-abcdef654321/overview';
+  action('query','p roadmap-abcdef654321');
+  assert(opened.pop().includes(guess));
+  assert(saved().includes(guess));
+  action('query',real);
+  assert(opened.pop().includes(real));
+  assert(saved().includes(real)&&!saved().includes(guess));
   // Aliases saved by old releases are initiatives, never projects.
   const legacy=path.join(store,'initiative-aliases','example');
   fs.mkdirSync(legacy,{recursive:true});
