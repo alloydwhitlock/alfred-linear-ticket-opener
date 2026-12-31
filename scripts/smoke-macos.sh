@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
-cd "$(dirname "$0")/.."
+# Optional argument: directory holding workflow.js (defaults to the repository).
+cd "${1:-$(dirname "$0")/..}"
 ROOT="$(mktemp -d)"
 trap 'rm -rf "$ROOT"' EXIT
 export alfred_workflow_data="$ROOT/data"

@@ -1,0 +1,42 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  draft:
+    name: Verify and draft release
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Test, build, and verify the package
+        run: sh scripts/verify.sh "$GITHUB_REF_NAME"
+      - name: Extract release notes
+        run: |
+          awk -v heading="## ${GITHUB_REF_NAME#v}" '
+            $0 == heading { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            echo "No CHANGELOG.md entry for $GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            dist/Linear-Ticket-Opener.alfredworkflow \
+            dist/Linear-Ticket-Opener.alfredworkflow.sha256 \
+            --draft --verify-tag \
+            --title "Linear Ticket Opener $GITHUB_REF_NAME" \
+            --notes-file "$RUNNER_TEMP/notes.md"

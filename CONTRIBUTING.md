@@ -6,7 +6,7 @@ Thanks for helping improve Linear Ticket Opener.
 
 - Keep the user-facing workflow dependency-free and local-first.
 - Add or update tests for behavior changes.
-- Run `node test.js` and `python3 scripts/build.py`.
+- Run `sh scripts/verify.sh` on macOS, or `node test.js` and `python3 scripts/build.py` elsewhere.
 - On macOS, import the built workflow in Alfred and confirm the affected behavior.
 - Don't include private workspace slugs, real ticket or initiative links, API keys, stored history, or personal screenshots in a pull request.
 
