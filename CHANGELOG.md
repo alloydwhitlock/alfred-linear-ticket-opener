@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Added `li p` and `li i` to browse, find, and open only projects or only initiatives.
+
 ## 2.1.0
 
 - Added original ticket-and-arrow workflow icon.

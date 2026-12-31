@@ -37,6 +37,62 @@ assert.strictEqual(st.recent.length,100);
 assert.strictEqual(w.filter('',st,env).items[0].title,'Open from clipboard');
 assert.strictEqual(w.resolve('new',st,env),'https://linear.app/new');
 assert.strictEqual(w.resolve('example-roadmap',st,env),'');
+// Scoped commands: li p (projects) and li i (initiatives).
+{
+  const s=w.stateInit({}), e={workspace:'',team:''}, base='https://linear.app/example/';
+  const items=q=>w.filter(q,s,e).items, urls=q=>items(q).filter(i=>i.valid).map(i=>JSON.parse(i.arg).value);
+  assert.strictEqual(items('p')[0].valid,false);
+  assert.strictEqual(w.resolve('p sample-abcdef123456',s,e),'');
+  const project=base+'project/sample-abcdef123456/overview', other=base+'project/other-abcdef123457/overview';
+  const init=base+'initiative/sample-abcdef123458/overview';
+  [project,other,init,base+'issue/ENG-1/sample',base+'view/sample-abcdef123459'].forEach((u,i)=>w.record(s,u,i,true));
+  w.pin(s,project,9);
+  assert.deepStrictEqual(urls('p'),[project,other]); // pinned first, then recent
+  assert.deepStrictEqual(urls('i'),[init]);
+  assert.deepStrictEqual(urls('P Sample'),[project]);
+  assert.deepStrictEqual(urls('i sample'),[init]);
+  assert.strictEqual(items('p')[0].autocomplete,'p sample');
+  assert.strictEqual(JSON.parse(items('p')[0].mods.alt.arg).type,'unpin');
+  assert.strictEqual(JSON.parse(items('p')[1].mods.alt.arg).type,'pin');
+  // The same name resolves by kind; bare, it stays ambiguous.
+  assert.strictEqual(w.resolve('p sample',s,e),project);
+  assert.strictEqual(w.resolve('i sample',s,e),init);
+  assert.strictEqual(w.resolve('sample',s,e),'');
+  // Unknown slugs: p opens a project, i and bare slugs open an initiative.
+  assert.strictEqual(w.resolve('p new-thing-0123456789ab',s,e),base+'project/new-thing-0123456789ab/overview');
+  assert.strictEqual(w.resolve('i new-thing-0123456789ab',s,e),base+'initiative/new-thing-0123456789ab/projects');
+  assert.strictEqual(w.resolve('new-thing-0123456789ab',s,e),base+'initiative/new-thing-0123456789ab/overview');
+  assert.strictEqual(JSON.parse(items('p new-thing-0123456789ab')[0].mods.alt.arg).value,base+'project/new-thing-0123456789ab/overview');
+  assert.strictEqual(w.resolve('p '+project,s,e),project);
+  assert.strictEqual(w.resolve('p '+init,s,e),'');
+  // A link or known slug of another kind opens its real page, never a made-up one.
+  assert.deepStrictEqual(JSON.parse(items('p '+init)[0].arg),{type:'query',value:init});
+  assert.strictEqual(w.resolve('p sample-abcdef123458',s,e),'');
+  assert.deepStrictEqual(urls('p sample-abcdef123458'),[init]);
+  assert(items('p sample-abcdef123458')[0].title.startsWith('Open initiative'));
+  assert.deepStrictEqual(urls('i sample-abcdef123456'),[project]);
+  assert(items('p new-thing-0123456789ab')[0].subtitle.includes('use li i'));
+  assert.strictEqual(w.resolve('p https://linear.app.evil.example/example/project/x-abcdef123456',s,e),'');
+  // Whatever was saved or pinned before, a slug opens its command's own page.
+  const slug='roadmap-abcdef654321', ini=base+'initiative/'+slug, guess=base+'project/'+slug+'/overview';
+  const target=(st,q)=>{const a=JSON.parse(w.filter(q,st,e).items[0].arg);return a.value.startsWith('http')?a.value:w.resolve(a.value,st,e);};
+  for(const saved of [[],[guess],[ini+'/projects'],[ini+'/overview'],[guess,ini+'/overview'],[ini+'/overview',guess]])for(const pinned of [false,true]){
+    const t=w.stateInit({workspace:'example'});
+    saved.forEach((u,i)=>{w.record(t,u,i);if(pinned)w.pin(t,u,i);});
+    assert.strictEqual(target(t,'i '+slug),ini+'/projects',JSON.stringify([saved,pinned]));
+    assert.strictEqual(w.resolve(slug,t,e),ini+'/overview');
+  }
+  // A guess stays a guess after saving, reloading, and reopening; a pasted link wins.
+  let g=w.stateInit({workspace:'example'});
+  w.record(g,ini+'/projects',1,false);
+  g=w.stateInit(JSON.parse(JSON.stringify(g)));w.record(g,ini+'/projects',2,false);
+  assert.strictEqual(target(g,'p '+slug),guess);
+  w.record(g,ini+'/projects',3,true);
+  assert.strictEqual(target(g,'p '+slug),ini+'/projects');
+  assert(items('p unknown')[0].title.includes('Find or save project'));
+  assert(items('pi').some(i=>i.title==='Pin a favorite'));
+  assert(items('in').some(i=>i.title==='Inbox'));
+}
 console.log('PASS — URL parsing, slug resolution, history, favorites, autocomplete, navigation, workspace/team handling, malicious URLs.');
 
 // Regression: exercise the real adapter's shell storage commands using a mocked
@@ -76,6 +132,42 @@ try{
   assert(JSON.parse(w.run(['filter','favorites'])).items[0].title.includes('★'));
   action('unpin','https://linear.app/example/issue/ENG-42');
   assert.strictEqual(JSON.parse(fs.readFileSync(path.join(store,'state.json'),'utf8')).favorites.length,0);
+  // No match: prompt once for the matching kind, then remember it.
+  const project='https://linear.app/example/project/my-project-abcdef123456/overview';
+  answer='https://linear.app/example/initiative/my-project-abcdef123457/overview';
+  let count=opened.length;
+  action('query','p my-project');
+  assert.strictEqual(opened.length,count);
+  assert(notifications.pop().includes('Not a Linear project link'));
+  answer='my-project-abcdef123456';
+  action('query','p my-project');
+  assert(opened.pop().includes(project));
+  answer='';
+  action('query','p my-project');
+  assert(opened.pop().includes(project));
+  // A wrong guess is replaced once the real link is pasted.
+  const saved=()=>JSON.parse(fs.readFileSync(path.join(store,'state.json'),'utf8')).recent.map(r=>r.url);
+  const real='https://linear.app/example/initiative/roadmap-abcdef654321/projects', guess='https://linear.app/example/project/roadmap-abcdef654321/overview';
+  action('query','p roadmap-abcdef654321');
+  assert(opened.pop().includes(guess));
+  assert(saved().includes(guess));
+  action('query',real);
+  assert(opened.pop().includes(real));
+  assert(saved().includes(real)&&!saved().includes(guess));
+  // Aliases saved by old releases are initiatives, never projects.
+  const legacy=path.join(store,'initiative-aliases','example');
+  fs.mkdirSync(legacy,{recursive:true});
+  fs.writeFileSync(path.join(legacy,'old-name'),'old-name-abcdef123456');
+  // A project with the same name must not hide the old initiative alias.
+  action('pin','https://linear.app/example/project/old-name-abcdef123499/overview');
+  assert(w.run(['filter','i old-name']).includes('/initiative/old-name-abcdef123456/projects'));
+  action('unpin','https://linear.app/example/project/old-name-abcdef123499/overview');
+  count=opened.length;
+  action('query','p old-name');
+  assert.strictEqual(opened.length,count);
+  notifications.pop();
+  action('query','i old-name');
+  assert(opened.pop().includes('/initiative/old-name-abcdef123456/projects'));
   assert(!notifications.some(n=>n.includes('could not save')||n.includes('NSNull')));
   assert.strictEqual(fs.readdirSync(store).filter(n=>n.includes('.tmp.')).length,0);
   assert.strictEqual(fs.statSync(path.join(store,'state.json')).mode&0o777,0o600);
