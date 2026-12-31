@@ -52,7 +52,7 @@ If upgrading from an earlier release, choose **Replace** in Alfred to preserve y
 
 A project or initiative slug must include its unique 12-character hexadecimal suffix the first time. After that, the short name works from local history or favorites. If a name isn't known yet, the workflow asks for the full link or slug.
 
-A slug without `p` or `i` opens as an initiative, so use `li p <slug>` for projects. The slug is the part of the link after `/project/` or `/initiative/`, and it doesn't show which kind of page it is. If you're not sure, paste the full URL with `li`: it always opens the right page, and the workflow remembers what kind it is. Paste full URLs for views too.
+A slug without `p` or `i` opens as an initiative, so use `li p <slug>` for projects. `li i <slug>` opens the initiative's **Projects** tab. The slug is the part of the link after `/project/` or `/initiative/`, and it doesn't show which kind of page it is. If you're not sure, paste the full URL with `li`: it always opens the right page, and the workflow remembers what kind it is. Paste full URLs for views too.
 
 ## Configuration
 

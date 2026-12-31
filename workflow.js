@@ -82,14 +82,19 @@ function scoped(q) {
   var m=SCOPED.exec(clean(q));
   return m?{command:lower(m[1]),kind:lower(m[1])==='p'?'project':'initiative',term:clean(m[2]||'')}:null;
 }
-// A slug doesn't say what kind of page it is. Use a pasted link or a saved item
-// to spot a page of another kind, and return its real URL.
+// True when a saved page was built from a slug, so its kind was never confirmed.
+// Items saved before this was tracked are judged by the /overview ending we add.
+function isGuess(r) {
+  return typeof r.guess==='boolean'?r.guess:/^(project|initiative)$/.test(page(r.url).type||'')&&page(r.url).section==='overview';
+}
+// A slug doesn't say what kind of page it is. Use a pasted link or a confirmed
+// saved item to spot a page of another kind, and return its real URL.
 function otherKind(kind,q,st,env) {
   q=clean(q);
   if(validUrl(q))return page(q).type===kind?'':q.replace(/^http:/i,'https:');
   if(!SLUG.test(q))return '';
-  var ws=workspace(st,env), known=entries(st).filter(function(r){
-    var p=page(r.url);return lower(p.slug)===lower(q)&&/^(project|initiative)$/.test(p.type)&&(!ws||lower(p.workspace)===lower(ws));
+  var ws=workspace(st,env), known=st.favorites.concat(st.recent).filter(function(r){
+    var p=page(r.url);return !isGuess(r)&&lower(p.slug)===lower(q)&&/^(project|initiative)$/.test(p.type)&&(!ws||lower(p.workspace)===lower(ws));
   });
   return known.length&&!known.some(function(r){return page(r.url).type===kind;})?known[0].url:'';
 }
@@ -109,7 +114,7 @@ function resolveKind(kind,q,st,env) {
   saved=exact(st,q,ws,kind);if(saved)return saved;
   if(!ws||otherKind(kind,q,st,env))return '';
   if(REL.test(q))return lower(q.split('/')[0])===kind?HOST+'/'+ws+'/'+q:'';
-  return SLUG.test(q)?HOST+'/'+ws+'/'+kind+'/'+q+'/overview':'';
+  return SLUG.test(q)?HOST+'/'+ws+'/'+kind+'/'+q+(kind==='initiative'?'/projects':'/overview'):'';
 }
 function resolve(q,st,env) {
   var s=scoped(q);if(s)return resolveKind(s.kind,s.term,st,env);
@@ -129,13 +134,17 @@ function resolve(q,st,env) {
   if(ID.test(q))return base+'/issue/'+q.toUpperCase();
   return '';
 }
-function record(st,url,now) {
+// pasted: true for a full link the user supplied, false for a URL we built.
+function record(st,url,now,pasted) {
   var d=describe(url), r={url:url,title:d.title,alias:d.alias,kind:d.kind,workspace:d.workspace,openedAt:now};
   if(d.workspace&&lower(d.workspace)!==lower(st.workspace)){st.workspace=d.workspace;st.team='';}
   if(d.team&&SAFE.test(d.team))st.team=d.team;
   // Remember the human-readable title when someone later opens the shorter issue URL.
   var existing=entries(st).filter(function(x){return key(x.url)===key(url);})[0];
   if(existing&&existing.title.length>r.title.length){r.title=existing.title;r.alias=existing.alias;}
+  if(pasted)r.guess=false;
+  else if(existing)r.guess=st.favorites.concat(st.recent).filter(function(x){return key(x.url)===key(url);}).every(isGuess);
+  else if(pasted===false)r.guess=/^(project|initiative)$/.test(page(url).type||'');
   st.recent=unique([r].concat(st.recent)).slice(0,100);
   return r;
 }
@@ -143,6 +152,7 @@ function pin(st,url,now) {
   var d=describe(url), r={url:url,title:d.title,alias:d.alias,kind:d.kind,workspace:d.workspace,openedAt:now};
   var prior=entries(st).filter(function(x){return key(x.url)===key(url);})[0];
   if(prior)r=prior;
+  else if(/^(project|initiative)$/.test(page(url).type||'')&&/^(overview|projects)$/.test(page(url).section))r.guess=true;
   if(!st.workspace&&d.workspace)st.workspace=d.workspace;
   st.favorites=unique([r].concat(st.favorites));
 }
@@ -160,6 +170,8 @@ function filterKind(s,st,env) {
   var list=(s.term?matches(st,s.term,workspace(st,env)):entries(st)).filter(function(r){return page(r.url).type===s.kind;});
   var direct=resolveKind(s.kind,s.term,st,env), rows=[], first=[];
   list.forEach(function(r){
+    // A full slug always opens the command's own page, not the last tab visited.
+    if(direct&&SLUG.test(s.term)&&key(r.url)===key(direct))r={url:direct,title:r.title,alias:r.alias,kind:r.kind,workspace:r.workspace};
     var item=historyRow(r,st);item.autocomplete=s.command+' '+item.autocomplete;
     if(validUrl(s.term))item.arg=pack('query',r.url);
     (direct&&key(r.url)===key(direct)?first:rows).push(item);
@@ -255,7 +267,7 @@ function run(argv) {
   if(mode==='filter'){
     // Read legacy per-workspace aliases without exporting them.
     var sf=scoped(arg), w=workspace(st,env), alias=sf?(sf.kind==='initiative'?sf.term:''):clean(arg);
-    if(w&&SAFE.test(alias)){var oldSlug=read(root+'/initiative-aliases/'+lower(w)+'/'+lower(alias)).trim();if(SLUG.test(oldSlug)&&!exact(st,alias,w,sf&&sf.kind))record(st,HOST+'/'+w+'/initiative/'+oldSlug+'/overview',0);}
+    if(w&&SAFE.test(alias)){var oldSlug=read(root+'/initiative-aliases/'+lower(w)+'/'+lower(alias)).trim();if(SLUG.test(oldSlug)&&!exact(st,alias,w,sf&&sf.kind))record(st,HOST+'/'+w+'/initiative/'+oldSlug+(sf?'/projects':'/overview'),0,false);}
     return JSON.stringify(filter(arg,st,env,!arg?clip():''));
   }
   try{
@@ -281,7 +293,7 @@ function run(argv) {
     if(s&&!url&&(otherKind(s.kind,name,st,env)||REL.test(name)))throw Error('Not a Linear '+s.kind+' link');
     if(!url&&(s?name:SAFE.test(q))){
       var oldSlug=SAFE.test(name)&&(!s||s.kind==='initiative')?read(root+'/initiative-aliases/'+lower(workspace(st,env))+'/'+lower(name)).trim():'';
-      if(SLUG.test(oldSlug))url=resolve(oldSlug,st,env);
+      if(SLUG.test(oldSlug))url=resolve(s?'i '+oldSlug:oldSlug,st,env);
       if(!url){
         var supplied=clean(prompt('No saved match. Paste the full '+(s?s.kind:'initiative')+' slug or Linear URL to open and remember it.',''));
         if(!(validUrl(supplied)||SLUG.test(supplied)||REL.test(supplied)))throw Error('A complete Linear slug or URL is required');
@@ -292,8 +304,9 @@ function run(argv) {
     if(!url||!validUrl(url))throw Error('Enter a Linear issue ID, initiative slug, or URL.');
     if(op.type==='pin'){pin(st,url,Date.now());save(st);notify('Pinned '+describe(url).title);return '';}
     open(url);
-    if((op.type==='query'&&validUrl(name))||(supplied&&validUrl(supplied)))forgetGuesses(st,url);
-    record(st,url,Date.now());
+    var pasted=!!((op.type==='query'&&validUrl(name))||(supplied&&validUrl(supplied)));
+    if(pasted)forgetGuesses(st,url);
+    record(st,url,Date.now(),pasted);
     try{save(st);}catch(e){notify('Opened the link, but could not save history: '+String(e.message||e));}
     return '';
   }catch(e){if(String(e).indexOf('User canceled')<0)notify(String(e.message||e));return '';}
