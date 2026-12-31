@@ -20,6 +20,8 @@ To check the download, save the `.sha256` file from the same release beside it a
 shasum -a 256 -c Linear-Ticket-Opener.alfredworkflow.sha256
 ```
 
+Version 2.1.0 was tested with Alfred 6.0.6 on macOS 26.7.5. Other versions may work but haven't been tested.
+
 If upgrading from an earlier release, choose **Replace** in Alfred to preserve your local data.
 
 ## Commands
